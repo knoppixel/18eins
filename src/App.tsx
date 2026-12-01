@@ -145,11 +145,12 @@ export default function App() {
   const getSlideScrollTop = useCallback((index: number): number => {
     const clamped = Math.max(0, Math.min(SLIDES.length - 1, index));
     if (clamped === 0) return 0;
+    const navH = window.innerWidth < 900 ? 68 : NAV_HEIGHT;
     const slideEl = document.getElementById(SLIDES[clamped].id);
     if (!slideEl) {
-      return clamped * Math.max(540, window.innerHeight - NAV_HEIGHT);
+      return clamped * Math.max(480, window.innerHeight - navH);
     }
-    return Math.max(0, Math.round(slideEl.getBoundingClientRect().top + window.scrollY - NAV_HEIGHT));
+    return Math.max(0, Math.round(slideEl.getBoundingClientRect().top + window.scrollY - navH));
   }, []);
 
   const scrollToSlideWeighted = useCallback(
@@ -374,19 +375,21 @@ export default function App() {
       pendingSlideIndexRef.current = targetIndex;
 
       const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const navH = vw < 900 ? 68 : NAV_HEIGHT;
       const heroEl = document.getElementById('hero');
       const measuredHeroH = heroEl ? Math.round(heroEl.getBoundingClientRect().height) : 0;
-      const slideH = measuredHeroH > 0 ? measuredHeroH : Math.max(540, vh - NAV_HEIGHT);
+      const slideH = measuredHeroH > 0 ? measuredHeroH : Math.max(480, vh - navH);
       const finalScrollY = slideH;
-      const revealSpan = Math.round(slideH * 1.45);
+      const revealSpan = Math.round(slideH * (vw < 640 ? 1.25 : 1.45));
 
-      const zoomOutScale = vh < 780 ? 0.46 : 0.52;
+      const zoomOutScale = vw < 640 ? 0.72 : vh < 780 ? 0.46 : 0.52;
       const act1End = 460;
       const act2End = 1520;
       const totalDuration = 2140;
 
-      const panStart = 24;
-      const panAfterDrop = -Math.round((NAV_HEIGHT + slideH) * zoomOutScale * 0.76);
+      const panStart = vw < 640 ? 12 : 24;
+      const panAfterDrop = -Math.round((navH + slideH) * zoomOutScale * (vw < 640 ? 0.62 : 0.76));
 
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       setIsTensionSnapping(false);
@@ -496,14 +499,16 @@ export default function App() {
     if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
 
     const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const navH = vw < 900 ? 68 : NAV_HEIGHT;
     const heroEl = document.getElementById('hero');
     const measuredHeroH = heroEl ? Math.round(heroEl.getBoundingClientRect().height) : 0;
-    const slideH = measuredHeroH > 0 ? measuredHeroH : Math.max(540, vh - NAV_HEIGHT);
+    const slideH = measuredHeroH > 0 ? measuredHeroH : Math.max(480, vh - navH);
     const startScrollY = Math.min(window.scrollY, slideH + 160);
-    const revealSpan = Math.round(slideH * 1.45);
-    const zoomOutScale = vh < 780 ? 0.46 : 0.52;
-    const panStart = -Math.round((NAV_HEIGHT + slideH) * zoomOutScale * 0.76);
-    const panEnd = 24;
+    const revealSpan = Math.round(slideH * (vw < 640 ? 1.25 : 1.45));
+    const zoomOutScale = vw < 640 ? 0.72 : vh < 780 ? 0.46 : 0.52;
+    const panStart = -Math.round((navH + slideH) * zoomOutScale * (vw < 640 ? 0.62 : 0.76));
+    const panEnd = vw < 640 ? 12 : 24;
 
     const act1End = 380;
     const act2End = 1080;
