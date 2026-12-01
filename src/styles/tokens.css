@@ -1,0 +1,21 @@
+:root {
+  /* Figma Design Tokens – 18/EINS */
+  --color-papier: #f5f3ef;
+  --color-navy: #192c50;
+  --color-tinte: #242424;
+  --color-koralle: #f17867;
+  --color-gelb: #f4c94b;
+  --color-rot: #c23b2e;
+  --color-nebel: #d9dce2;
+  --color-stahlblau: #aabbc4;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Layout */
+  --container-max: 1440px;
+  --gutter-desktop: 88px;
+  --nav-height: 94px;
+  --wall-margin: clamp(32px, 4vw, 64px);
+  --banner-hem: 34px;
+}
