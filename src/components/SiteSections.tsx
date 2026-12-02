@@ -685,11 +685,11 @@ export const SiteSections = memo(function SiteSections({
 
         <div className={`container section-counter__content ${slideClass(3)}`}>
           <p className="section-eyebrow section-eyebrow--nebel" data-node-id="1:46">
-            Seit du diese Seite siehst
+            Seit du diese Seite siehst, sind
           </p>
           <WasteCounter isRevealed={isRevealed} isFocusedSlide={activeSlideIndex === 3} />
           <p className="section-counter__sub" data-node-id="1:48">
-            Müll sind entstanden.
+            Müll entstanden.
           </p>
           <h2 className="section-counter__headline" data-node-id="1:49">
             <span className="split-line">
@@ -859,18 +859,6 @@ export const SiteSections = memo(function SiteSections({
                   </button>
                 </div>
 
-                <div className="site-footer__col" data-node-id="1:128">
-                  <p className="site-footer__col-title" data-node-id="1:129">
-                    Kontakt
-                  </p>
-                  <a className="site-footer__link" href="mailto:hallo@18-1.de" data-node-id="1:130">
-                    hallo@18-1.de
-                  </a>
-                  <a className="site-footer__link" href="tel:+49000000000" data-node-id="1:131">
-                    +49 000 000000
-                  </a>
-                </div>
-
                 <div className="site-footer__col" data-node-id="1:132">
                   <p className="site-footer__col-title" data-node-id="1:133">
                     Social Media
@@ -890,14 +878,6 @@ export const SiteSections = memo(function SiteSections({
                     data-node-id="1:135"
                   >
                     LinkedIn
-                  </a>
-                  <a
-                    className="site-footer__link"
-                    href="#pinterest"
-                    onClick={(e) => e.preventDefault()}
-                    data-node-id="1:136"
-                  >
-                    Pinterest
                   </a>
                 </div>
               </div>
