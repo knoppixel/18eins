@@ -269,16 +269,16 @@ img {
 }
 
 .btn--koralle {
-  background-color: var(--color-koralle);
-  color: var(--color-tinte);
+  background-color: var(--color-rot);
+  color: var(--color-papier);
   height: 50px;
   padding: 0 28px;
 }
 
 .btn--koralle:hover {
-  background-color: #e96654;
+  background-color: #a34d18;
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(241, 120, 103, 0.32);
+  box-shadow: 0 6px 18px rgba(187, 91, 32, 0.34);
 }
 
 .btn--tinte {
