@@ -456,16 +456,22 @@ img {
 }
 
 .vp-slide__inner {
-  transform: translate3d(0, 22px, 0) scale(0.988);
-  opacity: 0.84;
-  transition: transform 0.86s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.65s ease;
   will-change: transform, opacity;
 }
 
 .vp-slide__inner--settled {
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: none;
   opacity: 1;
+}
+
+/* Typographic line wrapper for uncropped GSAP staggered headline reveals */
+.split-line {
+  display: block;
+}
+
+.split-line__inner {
+  display: block;
+  will-change: transform, opacity;
 }
 
 /* ===========================
@@ -1081,8 +1087,7 @@ img {
 /* Skip off-screen lower slides during the opening drop so the GPU only paints visible slides */
 .banner-viewport--animating [data-slide-index='3'],
 .banner-viewport--animating [data-slide-index='4'],
-.banner-viewport--animating [data-slide-index='5'],
-.banner-viewport--animating [data-slide-index='6'] {
+.banner-viewport--animating [data-slide-index='5'] {
   content-visibility: hidden;
 }
 
@@ -1487,11 +1492,17 @@ img {
 }
 
 /* ===========================
-   SLIDE 3: DER PROZESS (VIEWPORT-FIT)
+   SLIDE 4: DER PROZESS (COLLAPSIBLE DROPDOWN)
    =========================== */
 .section-prozess {
   width: 100%;
   background-color: var(--color-navy);
+}
+
+.section-prozess--collapsed {
+  height: 108px;
+  min-height: 0;
+  overflow: visible;
 }
 
 .section-prozess__inner {
@@ -1500,20 +1511,73 @@ img {
   justify-content: center;
 }
 
-.section-prozess__header {
+.section-prozess__toggle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.section-prozess--open .section-prozess__toggle-bar {
+  align-items: flex-end;
+  margin-bottom: clamp(20px, 3.2vh, 38px);
+}
+
+.section-prozess__header-text {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: clamp(20px, 3.4vh, 42px);
+  gap: 8px;
+  min-width: 0;
 }
 
 .section-prozess__headline {
   font-weight: 900;
-  font-size: clamp(34px, min(4.8vw, 6.8vh), 72px);
+  font-size: clamp(32px, min(4.6vw, 6.4vh), 68px);
   line-height: 1.05;
   letter-spacing: -0.015em;
   text-transform: uppercase;
   color: var(--color-papier);
+}
+
+.section-prozess__headline--compact {
+  font-size: clamp(22px, 2.4vw, 34px);
+}
+
+.prozess-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(244, 201, 75, 0.72);
+  background-color: rgba(244, 201, 75, 0.12);
+  color: var(--color-gelb);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.prozess-toggle-btn:hover {
+  background-color: var(--color-gelb);
+  border-color: var(--color-gelb);
+  color: var(--color-navy);
+}
+
+.prozess-toggle-btn__chevron {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.prozess-toggle-btn--open .prozess-toggle-btn__chevron {
+  transform: rotate(180deg);
 }
 
 .prozess-grid {
@@ -1582,11 +1646,12 @@ img {
 }
 
 /* ===========================
-   SLIDE 4: WAS STECKT DAHINTER (VIEWPORT-FIT)
+   SLIDE 1: WAS STECKT DAHINTER (VIEWPORT-FIT)
    =========================== */
 .section-dahinter {
   width: 100%;
   background-color: var(--color-stahlblau);
+  padding-top: 44px;
 }
 
 .section-dahinter__inner {
@@ -1806,6 +1871,11 @@ img {
    =========================== */
 .section-finale {
   justify-content: space-between;
+}
+
+.section-finale--compact {
+  height: calc(100vh - var(--nav-height) - 108px);
+  min-height: 460px;
 }
 
 .section-cta {
@@ -2154,11 +2224,26 @@ img {
     padding-bottom: 64px;
   }
 
-  .section-idee {
+  .section-dahinter {
     padding-top: 76px;
   }
 
-  .section-finale {
+  .section-prozess--collapsed {
+    height: auto;
+    padding-top: 28px;
+    padding-bottom: 28px;
+  }
+
+  .section-prozess--open .section-prozess__toggle-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .section-finale,
+  .section-finale--compact {
+    height: auto;
+    min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
   }
@@ -2361,8 +2446,22 @@ img {
     padding-bottom: 52px;
   }
 
-  .section-idee {
+  .section-dahinter {
     padding-top: 64px;
+  }
+
+  .section-prozess__toggle-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .prozess-toggle-btn {
+    width: 100%;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 16px;
+    font-size: 12px;
   }
 
   .section-idee__grid,

@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -16,16 +17,6 @@ import {
 import { SiteSections } from './components/SiteSections';
 import { MitmachenModal } from './components/MitmachenModal';
 import { SectionRail } from './components/SectionRail';
-
-const SLIDES = [
-  { id: 'hero', label: 'Start', theme: 'light' as const },
-  { id: 'projekt', label: 'Die Idee', theme: 'light' as const },
-  { id: 'zaehler', label: 'Müllzähler', theme: 'dark' as const },
-  { id: 'prozess', label: 'Der Prozess', theme: 'dark' as const },
-  { id: 'ueber-uns', label: 'Hintergrund', theme: 'light' as const },
-  { id: 'produkte', label: 'Produkte', theme: 'light' as const },
-  { id: 'mitmachen', label: 'Mitmachen', theme: 'dark' as const },
-];
 
 const NAV_HEIGHT = 94;
 const WEIGHTED_SCROLL_MS = 960;
@@ -71,6 +62,7 @@ function lerp(a: number, b: number, t: number): number {
 
 export default function App() {
   const [bannerPhase, setBannerPhase] = useState<BannerPhase>('rolled');
+  const [isProzessOpen, setIsProzessOpen] = useState(false);
   const [isMitmachenOpen, setIsMitmachenOpen] = useState(false);
   const [navHidden, setNavHidden] = useState(false);
   const [statusLabel, setStatusLabel] = useState<string | null>(null);
@@ -79,13 +71,33 @@ export default function App() {
   const [scrollTension, setScrollTension] = useState(0);
   const [isTensionSnapping, setIsTensionSnapping] = useState(false);
 
+  const slides = useMemo(() => {
+    const base = [
+      { id: 'hero', label: 'Start', theme: 'light' as const },
+      { id: 'ueber-uns', label: 'Hintergrund', theme: 'light' as const },
+      { id: 'produkte', label: 'Produkte', theme: 'light' as const },
+      { id: 'zaehler', label: 'Müllzähler', theme: 'dark' as const },
+    ];
+    if (isProzessOpen) {
+      return [
+        ...base,
+        { id: 'prozess', label: 'Der Prozess', theme: 'dark' as const },
+        { id: 'mitmachen', label: 'Mitmachen', theme: 'dark' as const },
+      ];
+    }
+    return [...base, { id: 'prozess', label: 'Mitmachen', theme: 'dark' as const }];
+  }, [isProzessOpen]);
+
+  const slidesRef = useRef(slides);
+  slidesRef.current = slides;
+
   const cinemaBackdropRef = useRef<HTMLDivElement | null>(null);
   const cinemaCanvasRef = useRef<HTMLDivElement | null>(null);
   const bannerRollRef = useRef<BannerRollHandle | null>(null);
 
   const cinemaRafRef = useRef<number | null>(null);
   const scrollRafRef = useRef<number | null>(null);
-  const pendingSlideIndexRef = useRef<number | null>(null);
+  const pendingSectionIdRef = useRef<string | null>(null);
   const pendingHandoffScrollRef = useRef<number | null>(null);
   const pendingStartTransformRef = useRef<string | null>(null);
   const tensionSnapTimerRef = useRef<number | null>(null);
@@ -143,10 +155,11 @@ export default function App() {
   }, []);
 
   const getSlideScrollTop = useCallback((index: number): number => {
-    const clamped = Math.max(0, Math.min(SLIDES.length - 1, index));
+    const currentSlides = slidesRef.current;
+    const clamped = Math.max(0, Math.min(currentSlides.length - 1, index));
     if (clamped === 0) return 0;
     const navH = window.innerWidth < 900 ? 68 : NAV_HEIGHT;
-    const slideEl = document.getElementById(SLIDES[clamped].id);
+    const slideEl = document.getElementById(currentSlides[clamped].id);
     if (!slideEl) {
       return clamped * Math.max(480, window.innerHeight - navH);
     }
@@ -155,7 +168,8 @@ export default function App() {
 
   const scrollToSlideWeighted = useCallback(
     (targetIndex: number) => {
-      const clamped = Math.max(0, Math.min(SLIDES.length - 1, targetIndex));
+      const currentSlides = slidesRef.current;
+      const clamped = Math.max(0, Math.min(currentSlides.length - 1, targetIndex));
       const startY = window.scrollY;
       const targetY = getSlideScrollTop(clamped);
 
@@ -232,7 +246,7 @@ export default function App() {
 
       const direction = Math.sign(wheelAccumRef.current);
       const nextIdx = activeSlideRef.current + direction;
-      const canMove = nextIdx >= 0 && nextIdx < SLIDES.length;
+      const canMove = nextIdx >= 0 && nextIdx < slidesRef.current.length;
 
       if (!canMove) {
         wheelAccumRef.current = 0;
@@ -286,7 +300,7 @@ export default function App() {
         scrollToSlideWeighted(0);
       } else if (event.key === 'End') {
         event.preventDefault();
-        scrollToSlideWeighted(SLIDES.length - 1);
+        scrollToSlideWeighted(slidesRef.current.length - 1);
       }
     };
 
@@ -327,7 +341,7 @@ export default function App() {
   }, [bannerPhase, isMitmachenOpen, getSlideScrollTop, scrollToSlideWeighted]);
 
   const findSlideIndexById = useCallback((sectionId: string): number => {
-    const idx = SLIDES.findIndex((s) => s.id === sectionId);
+    const idx = slidesRef.current.findIndex((s) => s.id === sectionId);
     return idx >= 0 ? idx : 1;
   }, []);
 
@@ -360,19 +374,30 @@ export default function App() {
 
   const runUnrollChoreography = useCallback(
     (targetSectionId?: string) => {
-      const targetIndex = targetSectionId ? findSlideIndexById(targetSectionId) : 1;
+      const resolvedSectionId = targetSectionId || 'ueber-uns';
+
+      if (resolvedSectionId === 'prozess') {
+        setIsProzessOpen(true);
+      }
 
       if (bannerPhase === 'unrolled') {
-        scrollToSlideWeighted(targetIndex);
+        // Wait one frame if expanding prozess so DOM height is updated before scrolling
+        if (resolvedSectionId === 'prozess') {
+          window.requestAnimationFrame(() => {
+            scrollToSlideWeighted(findSlideIndexById('prozess'));
+          });
+        } else {
+          scrollToSlideWeighted(findSlideIndexById(resolvedSectionId));
+        }
         return;
       }
       if (bannerPhase === 'unrolling' || bannerPhase === 'rolling-up') {
-        pendingSlideIndexRef.current = targetIndex;
+        pendingSectionIdRef.current = resolvedSectionId;
         return;
       }
 
       if (cinemaRafRef.current !== null) cancelAnimationFrame(cinemaRafRef.current);
-      pendingSlideIndexRef.current = targetIndex;
+      pendingSectionIdRef.current = resolvedSectionId;
 
       const vh = window.innerHeight;
       const vw = window.innerWidth;
@@ -466,7 +491,7 @@ export default function App() {
             1,
             0
           );
-          syncUiDiscrete(raw < 0.58, raw < 0.45 ? '18/EINS · Die Idee' : null);
+          syncUiDiscrete(raw < 0.58, raw < 0.45 ? '18/EINS · Hintergrund' : null);
         } else {
           cinemaRafRef.current = null;
           pendingHandoffScrollRef.current = finalScrollY;
@@ -475,11 +500,13 @@ export default function App() {
           setActiveSlideIndex(1);
           activeSlideRef.current = 1;
 
-          const requestedIdx = pendingSlideIndexRef.current;
-          pendingSlideIndexRef.current = null;
-          if (requestedIdx !== null && requestedIdx !== 1) {
+          const requestedSectionId = pendingSectionIdRef.current;
+          pendingSectionIdRef.current = null;
+          if (requestedSectionId && requestedSectionId !== 'ueber-uns') {
             window.requestAnimationFrame(() => {
-              window.setTimeout(() => scrollToSlideWeighted(requestedIdx), 80);
+              window.setTimeout(() => {
+                scrollToSlideWeighted(findSlideIndexById(requestedSectionId));
+              }, 80);
             });
           }
           return;
@@ -594,6 +621,26 @@ export default function App() {
     cinemaRafRef.current = requestAnimationFrame(tick);
   }, [bannerPhase, applyCinemaDom]);
 
+  const handleToggleProzess = useCallback(() => {
+    setIsProzessOpen((prev) => {
+      const next = !prev;
+      window.requestAnimationFrame(() => {
+        if (window.innerWidth >= 900 && window.innerHeight >= 600) {
+          const targetIdx = 4;
+          setActiveSlideIndex(targetIdx);
+          activeSlideRef.current = targetIdx;
+          const navH = NAV_HEIGHT;
+          const el = document.getElementById('prozess');
+          if (el) {
+            const targetY = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - navH));
+            window.scrollTo({ top: targetY, behavior: 'smooth' });
+          }
+        }
+      });
+      return next;
+    });
+  }, []);
+
   const handleScrollTop = useCallback(() => {
     if (bannerPhase === 'unrolled') {
       scrollToSlideWeighted(0);
@@ -602,8 +649,8 @@ export default function App() {
     }
   }, [bannerPhase, scrollToSlideWeighted]);
 
-  const handleDiscoverProjekt = useCallback(() => {
-    runUnrollChoreography('projekt');
+  const handleDiscover = useCallback(() => {
+    runUnrollChoreography('ueber-uns');
   }, [runUnrollChoreography]);
 
   const handleOpenMitmachen = useCallback(() => {
@@ -658,8 +705,8 @@ export default function App() {
       />
 
       <SectionRail
-        sections={SLIDES}
-        activeIndex={activeSlideIndex}
+        sections={slides}
+        activeIndex={Math.min(activeSlideIndex, slides.length - 1)}
         visible={bannerPhase === 'unrolled'}
         onSelect={scrollToSlideWeighted}
       />
@@ -682,19 +729,22 @@ export default function App() {
 
           <Hero
             isBannerUnrolled={bannerPhase === 'unrolled' || bannerPhase === 'unrolling'}
-            onDiscoverClick={handleDiscoverProjekt}
+            onDiscoverClick={handleDiscover}
           />
 
           <BannerRollReveal
             ref={bannerRollRef}
             phase={bannerPhase}
             animRevealSpan={animRevealSpan}
-            onRequestUnroll={handleDiscoverProjekt}
+            onRequestUnroll={handleDiscover}
             onRequestRollUp={runRollUpChoreography}
           >
             <SiteSections
               isRevealed={bannerPhase === 'unrolled' || bannerPhase === 'unrolling'}
+              isUnrolled={bannerPhase === 'unrolled'}
+              isProzessOpen={isProzessOpen}
               activeSlideIndex={activeSlideIndex}
+              onToggleProzess={handleToggleProzess}
               onNavigateSection={runUnrollChoreography}
               onOpenMitmachen={handleOpenMitmachen}
             />

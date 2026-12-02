@@ -1,6 +1,7 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { BannerBottomHem } from './BannerEdgeHardware';
-import imgPvcBannerDetail from '../assets/pvc-banner-detail.jpg';
 import imgBannerNewYork from '../assets/banner-new-york.jpg';
 import imgSammeln from '../assets/prozess-sammeln.jpg';
 import imgAufbereiten from '../assets/prozess-aufbereiten.jpg';
@@ -11,9 +12,14 @@ import imgProduktTotebag from '../assets/produkt-totebag.jpg';
 import imgProduktShopper from '../assets/produkt-shopper.jpg';
 import imgProduktLaptoptasche from '../assets/produkt-laptoptasche.jpg';
 
+gsap.registerPlugin(ScrollTrigger);
+
 interface SiteSectionsProps {
   isRevealed: boolean;
+  isUnrolled: boolean;
+  isProzessOpen: boolean;
   activeSlideIndex: number;
+  onToggleProzess: () => void;
   onNavigateSection: (sectionId: string) => void;
   onOpenMitmachen: () => void;
 }
@@ -69,16 +75,16 @@ const STATEMENTS = [
     nodeId: '1:80',
   },
   {
-    title: 'PVC-MÜLL.',
-    desc: 'Was abgehängt wird, endet meist als Rest. Dabei ist das Material stabil, großflächig und wetterfest.',
-    tone: 'tinte' as const,
-    nodeId: '1:83',
-  },
-  {
     title: 'ODER: MATERIAL.',
     desc: 'Mit Idee, Handarbeit und Geduld wird aus dem Rest etwas, das bleibt. Dabei wird die Umwelt verschont.',
     tone: 'rot' as const,
     nodeId: '1:86',
+  },
+  {
+    title: 'IM WORKSHOP SELBST NÄHEN.',
+    desc: 'In unseren Näh-Workshops wirst du selbst aktiv: Wähle deinen vorgeschnittenen Zuschnitt mit deinem Wunschmotiv und nähe daraus Schritt für Schritt deine eigene Unikat-Tasche.',
+    tone: 'tinte' as const,
+    nodeId: '1:88',
   },
 ];
 
@@ -211,16 +217,21 @@ const WasteCounter = memo(function WasteCounter({
 
 export const SiteSections = memo(function SiteSections({
   isRevealed,
+  isUnrolled,
+  isProzessOpen,
   activeSlideIndex,
+  onToggleProzess,
   onNavigateSection,
   onOpenMitmachen,
 }: SiteSectionsProps) {
+  const mainRef = useRef<HTMLElement | null>(null);
+  const prozessPanelRef = useRef<HTMLDivElement | null>(null);
   const [activeProductId, setActiveProductId] = useState<string>('tote-bag');
 
   // Pre-decode Slide 1 & Slide 2 images on idle so the opening unroll starts with zero hitch
   useEffect(() => {
     const preload = () => {
-      for (const src of [imgPvcBannerDetail, imgBannerNewYork]) {
+      for (const src of [imgTextilmuell, imgProduktTotebag]) {
         const img = new Image();
         img.decoding = 'async';
         img.src = src;
@@ -238,147 +249,316 @@ export const SiteSections = memo(function SiteSections({
     return () => globalThis.clearTimeout(timer);
   }, []);
 
+  // Pre-stage Slide 1 (#ueber-uns) text elements the instant the banner starts unrolling
+  // (deps: [isRevealed] only, so it stays staged across the unrolling -> unrolled handoff with zero flash)
+  useLayoutEffect(() => {
+    if (!mainRef.current || !isRevealed) return;
+
+    const scope = mainRef.current;
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.set(scope.querySelector('#ueber-uns .section-eyebrow'), {
+        opacity: 0,
+        y: 16,
+      });
+      gsap.set(scope.querySelector('.section-dahinter__photo img'), {
+        scale: 1.06,
+      });
+      gsap.set(scope.querySelectorAll('.aussage-row'), {
+        opacity: 0,
+        y: 28,
+      });
+    });
+
+    return () => mm.revert();
+  }, [isRevealed]);
+
+  // Bespoke GSAP ScrollTrigger animations once the PVC banner is unrolled
+  useEffect(() => {
+    if (!isUnrolled || !mainRef.current) return;
+    const scope = mainRef.current;
+
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        // SLIDE 1: WAS STECKT DAHINTER? — smooth gsap.to from pre-staged state (zero flash/jump)
+        const tlDahinter = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+        tlDahinter
+          .to('.section-dahinter__photo img', {
+            scale: 1,
+            duration: 0.95,
+            ease: 'power2.out',
+            clearProps: 'transform',
+          })
+          .to(
+            '#ueber-uns .section-eyebrow',
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.48,
+              clearProps: 'transform,opacity',
+            },
+            0.04
+          )
+          .to(
+            '.aussage-row',
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.68,
+              stagger: 0.12,
+              clearProps: 'transform,opacity',
+            },
+            0.14
+          );
+
+        // SLIDE 2: PRODUKTE & MÖGLICHKEITEN
+        const tlProdukte = gsap.timeline({
+          scrollTrigger: {
+            trigger: '#produkte',
+            start: 'top 76%',
+            once: true,
+          },
+          defaults: { ease: 'power3.out' },
+        });
+
+        tlProdukte
+          .from('.section-produkte__photo', {
+            clipPath: 'inset(14% 0% 0% 0%)',
+            opacity: 0,
+            duration: 0.86,
+            clearProps: 'clipPath,opacity',
+          })
+          .from(
+            '#produkte .section-eyebrow',
+            {
+              y: 16,
+              opacity: 0,
+              duration: 0.5,
+              clearProps: 'transform,opacity',
+            },
+            0.12
+          )
+          .from(
+            '.section-produkte__headline',
+            {
+              y: 28,
+              opacity: 0,
+              duration: 0.74,
+              ease: 'power4.out',
+              clearProps: 'transform,opacity',
+            },
+            0.2
+          )
+          .from(
+            '.produkt-row',
+            {
+              x: -22,
+              opacity: 0,
+              duration: 0.62,
+              stagger: 0.1,
+              clearProps: 'transform,opacity',
+            },
+            0.34
+          )
+          .from(
+            '.unikat-box',
+            {
+              y: 24,
+              opacity: 0,
+              duration: 0.68,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.28'
+          );
+
+        // SLIDE 3: SEIT DU DIESE SEITE SIEHST (MÜLLZÄHLER)
+        const tlCounter = gsap.timeline({
+          scrollTrigger: {
+            trigger: '#zaehler',
+            start: 'top 76%',
+            once: true,
+          },
+          defaults: { ease: 'power3.out' },
+        });
+
+        tlCounter
+          .from('.section-counter__bg', {
+            scale: 1.09,
+            duration: 1.35,
+            ease: 'power2.out',
+            clearProps: 'transform',
+          })
+          .from(
+            '#zaehler .section-eyebrow',
+            {
+              y: 18,
+              opacity: 0,
+              duration: 0.55,
+              clearProps: 'transform,opacity',
+            },
+            0.06
+          )
+          .from(
+            '.section-counter__value',
+            {
+              y: 36,
+              opacity: 0,
+              duration: 0.82,
+              ease: 'power4.out',
+              clearProps: 'transform,opacity',
+            },
+            0.14
+          )
+          .from(
+            '.section-counter__sub',
+            {
+              y: 18,
+              opacity: 0,
+              duration: 0.55,
+              clearProps: 'transform,opacity',
+            },
+            0.3
+          )
+          .from(
+            '.section-counter__headline .split-line__inner',
+            {
+              y: 32,
+              opacity: 0,
+              duration: 0.76,
+              stagger: 0.11,
+              ease: 'power3.out',
+              clearProps: 'transform,opacity',
+            },
+            0.36
+          );
+
+        // SLIDE 4/5: MACH MIT CTA + FOOTER
+        const tlFinale = gsap.timeline({
+          scrollTrigger: {
+            trigger: '#mitmachen',
+            start: 'top 82%',
+            once: true,
+          },
+          defaults: { ease: 'power3.out' },
+        });
+
+        tlFinale
+          .from('.section-cta .section-eyebrow', {
+            y: 16,
+            opacity: 0,
+            duration: 0.5,
+            clearProps: 'transform,opacity',
+          })
+          .from(
+            '.section-cta__headline .split-line__inner',
+            {
+              y: 30,
+              opacity: 0,
+              duration: 0.76,
+              ease: 'power3.out',
+              clearProps: 'transform,opacity',
+            },
+            '-=0.3'
+          )
+          .from(
+            '.section-cta__sub',
+            {
+              y: 18,
+              opacity: 0,
+              duration: 0.58,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.45'
+          )
+          .from(
+            '.section-cta__btn-wrap',
+            {
+              y: 18,
+              opacity: 0,
+              duration: 0.58,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.42'
+          )
+          .from(
+            '.site-footer__brand, .site-footer__col',
+            {
+              y: 16,
+              opacity: 0,
+              duration: 0.54,
+              stagger: 0.07,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.32'
+          );
+      }, scope);
+
+      const refreshRaf = window.requestAnimationFrame(() => {
+        ScrollTrigger.refresh();
+      });
+
+      return () => {
+        window.cancelAnimationFrame(refreshRaf);
+        ctx.revert();
+      };
+    });
+
+    return () => mm.revert();
+  }, [isUnrolled]);
+
+  // Animate the 4 Prozess cards whenever the dropdown opens + keep ScrollTrigger positions in sync
+  useEffect(() => {
+    if (!isUnrolled) return;
+
+    const refreshRaf = window.requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+
+    if (!isProzessOpen || !prozessPanelRef.current) {
+      return () => window.cancelAnimationFrame(refreshRaf);
+    }
+
+    const panel = prozessPanelRef.current;
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        gsap.from('.prozess-card', {
+          y: 34,
+          opacity: 0,
+          duration: 0.68,
+          stagger: 0.09,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        });
+      }, panel);
+
+      return () => ctx.revert();
+    });
+
+    return () => {
+      window.cancelAnimationFrame(refreshRaf);
+      mm.revert();
+    };
+  }, [isProzessOpen, isUnrolled]);
+
   const slideClass = (idx: number) =>
     `vp-slide__inner ${activeSlideIndex === idx ? 'vp-slide__inner--settled' : ''}`;
 
   return (
-    <main>
-      {/* SLIDE 1: DIE IDEE */}
-      <section
-        id="projekt"
-        className="vp-slide section-idee"
-        data-slide-index="1"
-        data-node-id="1:32"
-      >
-        <div className={`container section-idee__grid ${slideClass(1)}`}>
-          <div className="idee-composition" data-node-id="1:33">
-            <div className="idee-composition__yellow" aria-hidden="true" data-node-id="1:34" />
-            <div className="idee-composition__photo" data-node-id="1:35">
-              <img
-                src={imgPvcBannerDetail}
-                alt="Detailaufnahme eines robusten PVC-Werbebanners mit Metallösen (Schwarz-Weiß)"
-                width={800}
-                height={1000}
-                decoding="async"
-              />
-            </div>
-            <div className="idee-composition__tag" data-node-id="1:36">
-              18/1
-            </div>
-          </div>
-
-          <div className="idee-text" data-node-id="1:38">
-            <p className="section-eyebrow section-eyebrow--rot" data-node-id="1:39">
-              Die Idee
-            </p>
-            <h2 className="idee-text__headline" data-node-id="1:40">
-              <span className="text-navy">Nur 45 TAGE.</span> EIN PLAKAT.
-              <br />
-              <span className="text-rot">Für immer EIN NEUES LEBEN.</span>
-            </h2>
-            <p className="idee-text__body-lg" data-node-id="1:41">
-              Werbebanner aus Polyvinylchlorid sind robust, wetterfest und langlebig. Obwohl sie
-              mehrere Jahre im Außenbereich eingesetzt werden können, werden sie nach kurzer
-              Nutzungsdauer entsorgt. Eine wissenschaftliche Untersuchung verweist auf eine
-              durchschnittliche Nutzungsdauer von 45 Tagen. Das Potenzial des Materials bleibt
-              dennoch ungenutzt.
-            </p>
-            <p className="idee-text__body" data-node-id="1:42">
-              18/EINS sammelt ausgediente Banner ein und macht daraus Taschen und Textilien.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* SLIDE 2: ZÄHLER – MÜLL? MUSS NICHT... */}
-      <section
-        id="zaehler"
-        className="vp-slide section-counter"
-        aria-label="Müllzähler"
-        data-slide-index="2"
-        data-node-id="1:43"
-      >
-        <img
-          src={imgBannerNewYork}
-          alt=""
-          aria-hidden="true"
-          width={1440}
-          height={810}
-          decoding="async"
-          className="section-counter__bg"
-          data-node-id="1:44"
-        />
-        <div className="section-counter__overlay" aria-hidden="true" data-node-id="1:45" />
-
-        <div className={`container section-counter__content ${slideClass(2)}`}>
-          <p className="section-eyebrow section-eyebrow--nebel" data-node-id="1:46">
-            Seit du diese Seite siehst
-          </p>
-          <WasteCounter isRevealed={isRevealed} isFocusedSlide={activeSlideIndex === 2} />
-          <p className="section-counter__sub" data-node-id="1:48">
-            Müll sind entstanden.
-          </p>
-          <h2 className="section-counter__headline" data-node-id="1:49">
-            MÜLL? MUSS NICHT...
-            <br />
-            <span className="text-koralle">AUS PVC WIRD BAG.</span>
-          </h2>
-        </div>
-      </section>
-
-      {/* SLIDE 3: DER PROZESS */}
-      <section
-        id="prozess"
-        className="vp-slide section-prozess"
-        data-slide-index="3"
-        data-node-id="1:50"
-      >
-        <div className={`container section-prozess__inner ${slideClass(3)}`}>
-          <div className="section-prozess__header" data-node-id="1:51">
-            <p className="section-eyebrow section-eyebrow--gelb" data-node-id="1:52">
-              Der Prozess
-            </p>
-            <h2 className="section-prozess__headline" data-node-id="1:53">
-              Vom Plakat zum Produkt.
-            </h2>
-          </div>
-
-          <div className="prozess-grid" data-node-id="1:54">
-            {PROCESS_STEPS.map((step) => (
-              <article
-                key={step.num}
-                className={`prozess-card ${step.stagger ? 'prozess-card--stagger' : ''}`}
-                data-node-id={step.nodeId}
-              >
-                <div className="prozess-card__media">
-                  <img
-                    src={step.image}
-                    alt={step.alt}
-                    width={720}
-                    height={900}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-                <p className={`prozess-card__num prozess-card__num--${step.accent}`}>
-                  {step.num}
-                </p>
-                <h3 className="prozess-card__title">{step.title}</h3>
-                <p className="prozess-card__desc">{step.desc}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* SLIDE 4: WAS STECKT DAHINTER */}
+    <main ref={mainRef}>
+      {/* SLIDE 1: WAS STECKT DAHINTER */}
       <section
         id="ueber-uns"
         className="vp-slide section-dahinter"
-        data-slide-index="4"
+        data-slide-index="1"
         data-node-id="1:75"
       >
-        <div className={`container section-dahinter__inner ${slideClass(4)}`}>
+        <div className={`container section-dahinter__inner ${slideClass(1)}`}>
           <p className="section-eyebrow section-eyebrow--navy" data-node-id="1:76">
             Was steckt dahinter?
           </p>
@@ -389,7 +569,6 @@ export const SiteSections = memo(function SiteSections({
               alt="Berge entsorgter Werbeplanen und Textilreste (Schwarz-Weiß)"
               width={1280}
               height={720}
-              loading="lazy"
               decoding="async"
             />
           </div>
@@ -407,14 +586,14 @@ export const SiteSections = memo(function SiteSections({
         </div>
       </section>
 
-      {/* SLIDE 5: PRODUKTE & MÖGLICHKEITEN */}
+      {/* SLIDE 2: PRODUKTE & MÖGLICHKEITEN */}
       <section
         id="produkte"
         className="vp-slide section-produkte"
-        data-slide-index="5"
+        data-slide-index="2"
         data-node-id="1:89"
       >
-        <div className={`container section-produkte__grid ${slideClass(5)}`}>
+        <div className={`container section-produkte__grid ${slideClass(2)}`}>
           <div className="section-produkte__photo" data-node-id="1:90">
             {PRODUCTS.map((product) => {
               const isSelected = activeProductId === product.id;
@@ -483,34 +662,149 @@ export const SiteSections = memo(function SiteSections({
         </div>
       </section>
 
-      {/* SLIDE 6: CALL TO ACTION + FOOTER FINALE */}
+      {/* SLIDE 3: ZÄHLER – SEIT DU DIESE SEITE SIEHST */}
+      <section
+        id="zaehler"
+        className="vp-slide section-counter"
+        aria-label="Müllzähler"
+        data-slide-index="3"
+        data-node-id="1:43"
+      >
+        <img
+          src={imgBannerNewYork}
+          alt=""
+          aria-hidden="true"
+          width={1440}
+          height={810}
+          loading="lazy"
+          decoding="async"
+          className="section-counter__bg"
+          data-node-id="1:44"
+        />
+        <div className="section-counter__overlay" aria-hidden="true" data-node-id="1:45" />
+
+        <div className={`container section-counter__content ${slideClass(3)}`}>
+          <p className="section-eyebrow section-eyebrow--nebel" data-node-id="1:46">
+            Seit du diese Seite siehst
+          </p>
+          <WasteCounter isRevealed={isRevealed} isFocusedSlide={activeSlideIndex === 3} />
+          <p className="section-counter__sub" data-node-id="1:48">
+            Müll sind entstanden.
+          </p>
+          <h2 className="section-counter__headline" data-node-id="1:49">
+            <span className="split-line">
+              <span className="split-line__inner">MÜLL? MUSS NICHT...</span>
+            </span>
+            <span className="split-line text-koralle">
+              <span className="split-line__inner">AUS PVC WIRD BAG.</span>
+            </span>
+          </h2>
+        </div>
+      </section>
+
+      {/* SLIDE 4: DER PROZESS (COLLAPSIBLE DROPDOWN) */}
+      <section
+        id="prozess"
+        className={`vp-slide section-prozess ${
+          isProzessOpen ? 'section-prozess--open' : 'section-prozess--collapsed'
+        }`}
+        data-slide-index="4"
+        data-node-id="1:50"
+      >
+        <div className={`container section-prozess__inner ${slideClass(4)}`}>
+          <div className="section-prozess__toggle-bar" data-node-id="1:51">
+            <div className="section-prozess__header-text">
+              <p className="section-eyebrow section-eyebrow--gelb" data-node-id="1:52">
+                Der Prozess
+              </p>
+              <h2
+                className={`section-prozess__headline ${
+                  !isProzessOpen ? 'section-prozess__headline--compact' : ''
+                }`}
+                data-node-id="1:53"
+              >
+                Vom Plakat zum Produkt.
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              className={`prozess-toggle-btn ${
+                isProzessOpen ? 'prozess-toggle-btn--open' : ''
+              }`}
+              onClick={onToggleProzess}
+              aria-expanded={isProzessOpen}
+              aria-controls="prozess-panel"
+            >
+              <span>{isProzessOpen ? 'Prozess schließen' : 'Prozess anzeigen'}</span>
+              <span className="prozess-toggle-btn__chevron" aria-hidden="true">
+                ↓
+              </span>
+            </button>
+          </div>
+
+          {isProzessOpen && (
+            <div ref={prozessPanelRef} id="prozess-panel" className="prozess-grid" data-node-id="1:54">
+              {PROCESS_STEPS.map((step) => (
+                <article
+                  key={step.num}
+                  className={`prozess-card ${step.stagger ? 'prozess-card--stagger' : ''}`}
+                  data-node-id={step.nodeId}
+                >
+                  <div className="prozess-card__media">
+                    <img
+                      src={step.image}
+                      alt={step.alt}
+                      width={720}
+                      height={900}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                  <p className={`prozess-card__num prozess-card__num--${step.accent}`}>
+                    {step.num}
+                  </p>
+                  <h3 className="prozess-card__title">{step.title}</h3>
+                  <p className="prozess-card__desc">{step.desc}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* SLIDE 5: CALL TO ACTION + FOOTER FINALE */}
       <div
         id="mitmachen"
-        className="vp-slide section-finale"
-        data-slide-index="6"
+        className={`vp-slide section-finale ${!isProzessOpen ? 'section-finale--compact' : ''}`}
+        data-slide-index={isProzessOpen ? '5' : '4'}
       >
         <section className="section-cta" data-node-id="1:111">
-          <div className={`container section-cta__inner ${slideClass(6)}`}>
+          <div className={`container section-cta__inner ${slideClass(isProzessOpen ? 5 : 4)}`}>
             <p className="section-eyebrow section-eyebrow--papier" data-node-id="1:112">
               Mach mit
             </p>
             <h2 className="section-cta__headline" data-node-id="1:113">
-              WERDE TEIL DES WANDELS.
+              <span className="split-line">
+                <span className="split-line__inner">WERDE TEIL DES WANDELS.</span>
+              </span>
             </h2>
             <p className="section-cta__sub" data-node-id="1:114">
               Gemeinsam geben wir Werbeplakaten ein neues Leben.
             </p>
-            <button
-              type="button"
-              className="btn btn--tinte"
-              onClick={onOpenMitmachen}
-              data-node-id="1:115"
-            >
-              <span>MITMACHEN</span>
-              <span className="btn__arrow" aria-hidden="true">
-                →
-              </span>
-            </button>
+            <div className="section-cta__btn-wrap">
+              <button
+                type="button"
+                className="btn btn--tinte"
+                onClick={onOpenMitmachen}
+                data-node-id="1:115"
+              >
+                <span>MITMACHEN</span>
+                <span className="btn__arrow" aria-hidden="true">
+                  →
+                </span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -534,10 +828,18 @@ export const SiteSections = memo(function SiteSections({
                   <button
                     type="button"
                     className="site-footer__link"
-                    onClick={() => onNavigateSection('projekt')}
+                    onClick={() => onNavigateSection('ueber-uns')}
+                    data-node-id="1:126"
+                  >
+                    Über uns
+                  </button>
+                  <button
+                    type="button"
+                    className="site-footer__link"
+                    onClick={() => onNavigateSection('produkte')}
                     data-node-id="1:124"
                   >
-                    Projekt
+                    Produkte
                   </button>
                   <button
                     type="button"
@@ -546,14 +848,6 @@ export const SiteSections = memo(function SiteSections({
                     data-node-id="1:125"
                   >
                     Prozess
-                  </button>
-                  <button
-                    type="button"
-                    className="site-footer__link"
-                    onClick={() => onNavigateSection('ueber-uns')}
-                    data-node-id="1:126"
-                  >
-                    Über uns
                   </button>
                   <button
                     type="button"

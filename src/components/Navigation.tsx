@@ -72,10 +72,18 @@ export const Navigation = memo(function Navigation({
           <button
             type="button"
             className="site-nav__link"
-            onClick={() => onNavigateSection('projekt')}
+            onClick={() => onNavigateSection('ueber-uns')}
+            data-node-id="1:28"
+          >
+            Über uns
+          </button>
+          <button
+            type="button"
+            className="site-nav__link"
+            onClick={() => onNavigateSection('produkte')}
             data-node-id="1:26"
           >
-            Projekt
+            Produkte
           </button>
           <button
             type="button"
@@ -84,14 +92,6 @@ export const Navigation = memo(function Navigation({
             data-node-id="1:27"
           >
             Prozess
-          </button>
-          <button
-            type="button"
-            className="site-nav__link"
-            onClick={() => onNavigateSection('ueber-uns')}
-            data-node-id="1:28"
-          >
-            Über uns
           </button>
         </nav>
 
@@ -129,20 +129,6 @@ export const Navigation = memo(function Navigation({
           <button
             type="button"
             className="site-nav__mobile-link"
-            onClick={() => handleMobileNav('projekt')}
-          >
-            Projekt
-          </button>
-          <button
-            type="button"
-            className="site-nav__mobile-link"
-            onClick={() => handleMobileNav('prozess')}
-          >
-            Prozess
-          </button>
-          <button
-            type="button"
-            className="site-nav__mobile-link"
             onClick={() => handleMobileNav('ueber-uns')}
           >
             Über uns
@@ -153,6 +139,13 @@ export const Navigation = memo(function Navigation({
             onClick={() => handleMobileNav('produkte')}
           >
             Produkte
+          </button>
+          <button
+            type="button"
+            className="site-nav__mobile-link"
+            onClick={() => handleMobileNav('prozess')}
+          >
+            Prozess
           </button>
           <button
             type="button"

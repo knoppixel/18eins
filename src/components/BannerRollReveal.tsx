@@ -196,7 +196,7 @@ export const BannerRollReveal = memo(
           }
           aria-hidden={phase === 'rolled'}
         >
-          <BannerSideEdges grommetCount={18} variant="body" />
+          <BannerSideEdges grommetCount={15} variant="body" />
           {children}
 
           {isAnimating && (
