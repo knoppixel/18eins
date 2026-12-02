@@ -116,10 +116,11 @@ img {
 }
 
 .site-nav__logo {
-  font-weight: 900;
-  font-size: 36px;
+  font-family: var(--font-logo);
+  font-weight: 400;
+  font-size: 46px;
   line-height: 1;
-  letter-spacing: -0.36px;
+  letter-spacing: 0.03em;
   color: var(--color-navy);
   background: none;
   border: none;
@@ -1939,10 +1940,11 @@ img {
 }
 
 .site-footer__logo {
-  font-weight: 900;
-  font-size: clamp(32px, 4.2vh, 44px);
+  font-family: var(--font-logo);
+  font-weight: 400;
+  font-size: clamp(36px, 4.6vh, 48px);
   line-height: 1;
-  letter-spacing: -0.48px;
+  letter-spacing: 0.03em;
   color: var(--color-papier);
 }
 
@@ -2159,7 +2161,7 @@ img {
   }
 
   .site-nav__logo {
-    font-size: 28px;
+    font-size: 34px;
   }
 
   .site-nav__links {
